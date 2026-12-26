@@ -27,15 +27,21 @@ export function AgentsPage() {
   const [selectedRun, setSelectedRun] = useState<AgentRun | null>(null);
 
   const loadAll = async () => {
-    const [cfgRes, credRes, runRes] = await Promise.all([
-      api.get<{ configs: AgentConfig[] }>('/api/agents/configs'),
-      api.get<{ credentials: MaskedCredential[] }>('/api/credentials'),
-      api.get<{ runs: AgentRun[] }>('/api/agents/runs'),
-    ]);
-    setConfigs(cfgRes.configs);
-    setCredentials(credRes.credentials);
-    setRuns(runRes.runs);
-    if (!selectedRun && runRes.runs[0]) setSelectedRun(runRes.runs[0]);
+    try {
+      const [cfgRes, credRes, runRes] = await Promise.all([
+        api.get<{ configs: AgentConfig[] }>('/api/agents/configs'),
+        api.get<{ credentials: MaskedCredential[] }>('/api/credentials'),
+        api.get<{ runs: AgentRun[] }>('/api/agents/runs'),
+      ]);
+      setConfigs(Array.isArray(cfgRes?.configs) ? cfgRes.configs : []);
+      setCredentials(Array.isArray(credRes?.credentials) ? credRes.credentials : []);
+      const runList = Array.isArray(runRes?.runs) ? runRes.runs : [];
+      setRuns(runList);
+      if (!selectedRun && runList[0]) setSelectedRun(runList[0]);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Backend server not connected.');
+    }
   };
 
   useEffect(() => {

@@ -16,9 +16,14 @@ export function StudioPage({ onOpenEditor }: Props) {
   const [duration, setDuration] = useState(60);
 
   const load = async () => {
-    const res = await api.get<{ projects: VideoProject[] }>('/api/production/projects');
-    setProjects(res.projects);
-    if (!selected && res.projects[0]) setSelected(res.projects[0]);
+    try {
+      const res = await api.get<{ projects: VideoProject[] }>('/api/production/projects');
+      const list = Array.isArray(res?.projects) ? res.projects : [];
+      setProjects(list);
+      if (!selected && list[0]) setSelected(list[0]);
+    } catch {
+      setProjects([]);
+    }
   };
 
   useEffect(() => {

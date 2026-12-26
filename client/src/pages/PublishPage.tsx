@@ -22,12 +22,16 @@ export function PublishPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const load = async () => {
-    const [uRes, cRes] = await Promise.all([
-      api.get<{ uploads: YouTubeUpload[] }>('/api/youtube/uploads'),
-      api.get<ApiCap>('/api/youtube/capabilities'),
-    ]);
-    setUploads(uRes.uploads);
-    setCaps(cRes);
+    try {
+      const [uRes, cRes] = await Promise.all([
+        api.get<{ uploads: YouTubeUpload[] }>('/api/youtube/uploads'),
+        api.get<ApiCap>('/api/youtube/capabilities'),
+      ]);
+      setUploads(Array.isArray(uRes?.uploads) ? uRes.uploads : []);
+      setCaps(cRes ?? null);
+    } catch (e) {
+      setFeedback(e instanceof Error ? e.message : 'Backend server not connected.');
+    }
   };
 
   useEffect(() => {

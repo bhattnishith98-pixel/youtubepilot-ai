@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { KeyRound, Link2, Shield, Trash2 } from 'lucide-react';
-import { api } from '../api/client';
+import { api, getApiBaseUrl, setApiBaseUrl } from '../api/client';
 import type { HealthResponse, MaskedCredential, ProviderMeta } from '../types';
 
 export function SettingsPage() {
   const [providers, setProviders] = useState<ProviderMeta[]>([]);
   const [credentials, setCredentials] = useState<MaskedCredential[]>([]);
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [apiUrl, setApiUrl] = useState(() => getApiBaseUrl());
   const [provider, setProvider] = useState<ProviderMeta['id']>('openai');
   const [label, setLabel] = useState('');
   const [apiKey, setApiKey] = useState('');
@@ -15,19 +16,30 @@ export function SettingsPage() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const load = async () => {
-    const [pRes, cRes, hRes] = await Promise.all([
-      api.get<{ providers: ProviderMeta[] }>('/api/credentials/providers'),
-      api.get<{ credentials: MaskedCredential[] }>('/api/credentials'),
-      api.get<HealthResponse>('/api/health'),
-    ]);
-    setProviders(pRes.providers);
-    setCredentials(cRes.credentials);
-    setHealth(hRes);
+    try {
+      const [pRes, cRes, hRes] = await Promise.all([
+        api.get<{ providers: ProviderMeta[] }>('/api/credentials/providers'),
+        api.get<{ credentials: MaskedCredential[] }>('/api/credentials'),
+        api.get<HealthResponse>('/api/health'),
+      ]);
+      setProviders(Array.isArray(pRes?.providers) ? pRes.providers : []);
+      setCredentials(Array.isArray(cRes?.credentials) ? cRes.credentials : []);
+      setHealth(hRes);
+    } catch (e) {
+      setHealth(null);
+      setStatusMsg(e instanceof Error ? e.message : 'Backend server not connected.');
+    }
   };
 
   useEffect(() => {
     void load();
   }, []);
+
+  const saveBackendUrl = async () => {
+    setApiBaseUrl(apiUrl);
+    setStatusMsg('Saved backend URL. Checking connection...');
+    await load();
+  };
 
   const currentProvider = providers.find((p) => p.id === provider);
 
@@ -64,7 +76,31 @@ export function SettingsPage() {
 
   return (
     <div className="stack" style={{ gap: 20 }}>
-      {statusMsg && <div className="notice notice-success">{statusMsg}</div>}
+      {statusMsg && <div className="notice notice-warning">{statusMsg}</div>}
+
+      <div className="card">
+        <div className="card-header">
+          <div>
+            <h3>Backend API Server URL</h3>
+            <p className="card-sub">Required when running the Android APK without a bundled server.</p>
+          </div>
+          <span className={`badge ${health ? 'badge-success' : 'badge-warning'}`}>
+            {health ? 'Connected' : 'Offline'}
+          </span>
+        </div>
+        <div className="row">
+          <input
+            className="input"
+            style={{ flex: 1, minWidth: 220 }}
+            value={apiUrl}
+            onChange={(e) => setApiUrl(e.target.value)}
+            placeholder="https://your-backend.example.com"
+          />
+          <button className="btn btn-primary" onClick={() => void saveBackendUrl()}>
+            Save & Test
+          </button>
+        </div>
+      </div>
 
       <div className="grid-2">
         <div className="card">

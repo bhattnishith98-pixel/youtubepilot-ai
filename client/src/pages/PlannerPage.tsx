@@ -16,17 +16,21 @@ export function PlannerPage() {
   const [message, setMessage] = useState<string | null>(null);
 
   const load = async () => {
-    const res = await api.get<{
-      profile: ChannelProfile;
-      ideas: ContentIdea[];
-      series: ContentSeries[];
-      calendar: CalendarItem[];
-    }>('/api/planner/overview');
-    setProfile(res.profile);
-    setNiche(res.profile.niche || '');
-    setIdeas(res.ideas);
-    setSeries(res.series);
-    setCalendar(res.calendar);
+    try {
+      const res = await api.get<{
+        profile: ChannelProfile;
+        ideas: ContentIdea[];
+        series: ContentSeries[];
+        calendar: CalendarItem[];
+      }>('/api/planner/overview');
+      setProfile(res.profile);
+      setNiche(res.profile?.niche || '');
+      setIdeas(Array.isArray(res.ideas) ? res.ideas : []);
+      setSeries(Array.isArray(res.series) ? res.series : []);
+      setCalendar(Array.isArray(res.calendar) ? res.calendar : []);
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Backend server not connected.');
+    }
   };
 
   useEffect(() => {

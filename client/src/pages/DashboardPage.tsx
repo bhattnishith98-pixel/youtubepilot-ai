@@ -18,6 +18,7 @@ interface Props {
 
 export function DashboardPage({ onNavigate }: Props) {
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
   const [quota, setQuota] = useState<{ usedUnits: number; dailyLimit: number; remainingUnits: number } | null>(null);
   const [projects, setProjects] = useState<VideoProject[]>([]);
   const [uploads, setUploads] = useState<YouTubeUpload[]>([]);
@@ -25,11 +26,32 @@ export function DashboardPage({ onNavigate }: Props) {
 
   useEffect(() => {
     void Promise.allSettled([
-      api.get<HealthResponse>('/api/health').then(setHealth),
-      api.get<{ usedUnits: number; dailyLimit: number; remainingUnits: number }>('/api/youtube/quota').then(setQuota),
-      api.get<{ projects: VideoProject[] }>('/api/production/projects').then((r) => setProjects(r.projects)),
-      api.get<{ uploads: YouTubeUpload[] }>('/api/youtube/uploads').then((r) => setUploads(r.uploads)),
-      api.get<{ credentials: unknown[] }>('/api/credentials').then((r) => setCredCount(r.credentials.length)),
+      api
+        .get<HealthResponse>('/api/health')
+        .then((r) => {
+          setHealth(r);
+          setApiError(null);
+        })
+        .catch((err) => {
+          setHealth(null);
+          setApiError(err instanceof Error ? err.message : 'Backend API unavailable');
+        }),
+      api
+        .get<{ usedUnits: number; dailyLimit: number; remainingUnits: number }>('/api/youtube/quota')
+        .then((r) => setQuota(typeof r?.usedUnits === 'number' ? r : null))
+        .catch(() => setQuota(null)),
+      api
+        .get<{ projects: VideoProject[] }>('/api/production/projects')
+        .then((r) => setProjects(Array.isArray(r?.projects) ? r.projects : []))
+        .catch(() => setProjects([])),
+      api
+        .get<{ uploads: YouTubeUpload[] }>('/api/youtube/uploads')
+        .then((r) => setUploads(Array.isArray(r?.uploads) ? r.uploads : []))
+        .catch(() => setUploads([])),
+      api
+        .get<{ credentials: unknown[] }>('/api/credentials')
+        .then((r) => setCredCount(Array.isArray(r?.credentials) ? r.credentials.length : 0))
+        .catch(() => setCredCount(0)),
     ]);
   }, []);
 
@@ -144,27 +166,34 @@ export function DashboardPage({ onNavigate }: Props) {
               <h3>System Diagnostics</h3>
               <p className="card-sub">Live status of backend, database, FFmpeg, and OAuth.</p>
             </div>
-            <span className="badge badge-success">API Online</span>
+            <span className={`badge ${health ? 'badge-success' : 'badge-warning'}`}>
+              {health ? 'API Online' : 'Backend Offline'}
+            </span>
           </div>
+          {apiError && (
+            <div className="notice notice-warning" style={{ marginBottom: 12 }}>
+              {apiError}
+            </div>
+          )}
           <div className="stack">
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <span style={{ fontSize: 13 }}>PostgreSQL Database</span>
-              <span className={`badge ${health?.diagnostics.database.connected ? 'badge-success' : 'badge-warning'}`}>
-                {health?.diagnostics.database.connected ? 'Connected' : 'Workspace JSON Fallback'}
+              <span className={`badge ${health?.diagnostics?.database?.connected ? 'badge-success' : 'badge-warning'}`}>
+                {health?.diagnostics?.database?.connected ? 'Connected' : health ? 'Workspace JSON Fallback' : 'Offline'}
               </span>
             </div>
             <div className="divider" />
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <span style={{ fontSize: 13 }}>FFmpeg Video Engine</span>
-              <span className={`badge ${health?.diagnostics.ffmpeg.available ? 'badge-success' : 'badge-warning'}`}>
-                {health?.diagnostics.ffmpeg.available ? 'Installed' : 'Not on PATH'}
+              <span className={`badge ${health?.diagnostics?.ffmpeg?.available ? 'badge-success' : 'badge-warning'}`}>
+                {health?.diagnostics?.ffmpeg?.available ? 'Installed' : health ? 'Not on PATH' : 'Offline'}
               </span>
             </div>
             <div className="divider" />
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <span style={{ fontSize: 13 }}>Google OAuth 2.0</span>
-              <span className={`badge ${health?.diagnostics.googleOAuthConfigured ? 'badge-success' : 'badge-neutral'}`}>
-                {health?.diagnostics.googleOAuthConfigured ? 'Configured' : 'Needs Env Keys'}
+              <span className={`badge ${health?.diagnostics?.googleOAuthConfigured ? 'badge-success' : 'badge-neutral'}`}>
+                {health?.diagnostics?.googleOAuthConfigured ? 'Configured' : 'Needs Env Keys'}
               </span>
             </div>
             <div className="divider" />

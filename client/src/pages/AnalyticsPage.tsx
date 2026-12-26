@@ -12,9 +12,13 @@ export function AnalyticsPage() {
   const [experiment, setExperiment] = useState('');
 
   const load = async () => {
-    const res = await api.get<{ message: string; learningHistory: LearningEntry[] }>('/api/analytics/summary');
-    setMessage(res.message);
-    setLearningHistory(res.learningHistory);
+    try {
+      const res = await api.get<{ message: string; learningHistory: LearningEntry[] }>('/api/analytics/summary');
+      setMessage(res.message ?? '');
+      setLearningHistory(Array.isArray(res.learningHistory) ? res.learningHistory : []);
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Backend server not connected.');
+    }
   };
 
   useEffect(() => {

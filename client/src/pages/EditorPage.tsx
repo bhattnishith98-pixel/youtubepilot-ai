@@ -29,10 +29,14 @@ export function EditorPage({ initialProjectId }: Props) {
   const recorderRef = useRef<MediaRecorder | null>(null);
 
   useEffect(() => {
-    void api.get<{ projects: VideoProject[] }>('/api/production/projects').then((res) => {
-      setProjects(res.projects);
-      if (!projectId && res.projects[0]) setProjectId(res.projects[0].id);
-    });
+    void api
+      .get<{ projects: VideoProject[] }>('/api/production/projects')
+      .then((res) => {
+        const list = Array.isArray(res?.projects) ? res.projects : [];
+        setProjects(list);
+        if (!projectId && list[0]) setProjectId(list[0].id);
+      })
+      .catch((e) => setStatusMsg(e instanceof Error ? e.message : 'Backend server not connected.'));
   }, []);
 
   useEffect(() => {
@@ -40,9 +44,10 @@ export function EditorPage({ initialProjectId }: Props) {
     void api
       .get<{ timeline: EditorTimeline; renderJobs: RenderJob[] }>(`/api/editor/timelines/${projectId}`)
       .then((res) => {
-        setTimeline(res.timeline);
-        setRenderJobs(res.renderJobs);
-      });
+        setTimeline(res.timeline ?? null);
+        setRenderJobs(Array.isArray(res.renderJobs) ? res.renderJobs : []);
+      })
+      .catch((e) => setStatusMsg(e instanceof Error ? e.message : 'Unable to load timeline.'));
   }, [projectId]);
 
   const selectedClip: TimelineClip | null = (() => {
