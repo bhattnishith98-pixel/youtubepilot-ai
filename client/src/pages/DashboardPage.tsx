@@ -166,8 +166,8 @@ export function DashboardPage({ onNavigate }: Props) {
               <h3>System Diagnostics</h3>
               <p className="card-sub">Live status of backend, database, FFmpeg, and OAuth.</p>
             </div>
-            <span className={`badge ${health ? 'badge-success' : 'badge-warning'}`}>
-              {health ? 'API Online' : 'Backend Offline'}
+            <span className={`badge ${health?.status === 'ok' ? 'badge-success' : health?.status === 'offline_mode' ? 'badge-info' : 'badge-warning'}`}>
+              {health?.status === 'ok' ? 'API Online' : health?.status === 'offline_mode' ? 'On-Device Mode' : 'Offline'}
             </span>
           </div>
           {apiError && (
@@ -177,16 +177,20 @@ export function DashboardPage({ onNavigate }: Props) {
           )}
           <div className="stack">
             <div className="row" style={{ justifyContent: 'space-between' }}>
-              <span style={{ fontSize: 13 }}>PostgreSQL Database</span>
-              <span className={`badge ${health?.diagnostics?.database?.connected ? 'badge-success' : 'badge-warning'}`}>
-                {health?.diagnostics?.database?.connected ? 'Connected' : health ? 'Workspace JSON Fallback' : 'Offline'}
+              <span style={{ fontSize: 13 }}>Storage Engine</span>
+              <span className={`badge ${health?.diagnostics?.database?.connected ? 'badge-success' : 'badge-info'}`}>
+                {health?.diagnostics?.database?.connected
+                  ? 'PostgreSQL'
+                  : health?.status === 'offline_mode'
+                  ? 'On-Device LocalStorage'
+                  : 'Workspace JSON'}
               </span>
             </div>
             <div className="divider" />
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <span style={{ fontSize: 13 }}>FFmpeg Video Engine</span>
               <span className={`badge ${health?.diagnostics?.ffmpeg?.available ? 'badge-success' : 'badge-warning'}`}>
-                {health?.diagnostics?.ffmpeg?.available ? 'Installed' : health ? 'Not on PATH' : 'Offline'}
+                {health?.diagnostics?.ffmpeg?.available ? 'Installed' : 'Command Export'}
               </span>
             </div>
             <div className="divider" />

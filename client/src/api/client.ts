@@ -1,3 +1,5 @@
+import { handleOfflineRequest } from './offlineStore';
+
 const STORAGE_KEY = 'ytp_api_base_url';
 
 export function getApiBaseUrl(): string {
@@ -24,15 +26,22 @@ export function setApiBaseUrl(url: string): void {
   }
 }
 
-export class ApiUnavailableError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'ApiUnavailableError';
-  }
+export function isOfflineMode(): boolean {
+  return !getApiBaseUrl() && !import.meta.env.DEV;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const baseUrl = getApiBaseUrl();
+  const method = (init?.method ?? 'GET').toUpperCase();
+  const parsedBody = init?.body && typeof init.body === 'string'
+    ? (JSON.parse(init.body) as Record<string, unknown>)
+    : undefined;
+
+  // In standalone Android APK with no backend URL configured, use persistent on-device storage directly.
+  if (!baseUrl && !import.meta.env.DEV) {
+    return handleOfflineRequest<T>(path, method, parsedBody);
+  }
+
   let res: Response;
   try {
     res = await fetch(`${baseUrl}${path}`, {
@@ -43,25 +52,24 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       },
     });
   } catch {
-    throw new ApiUnavailableError(
-      baseUrl
-        ? `Cannot reach backend at ${baseUrl}.`
-        : 'No backend server configured. Set your server URL in Settings.',
-    );
+    // If no custom server URL was forced, gracefully fall back to on-device mode
+    if (!baseUrl) {
+      return handleOfflineRequest<T>(path, method, parsedBody);
+    }
+    throw new Error(`Cannot reach backend at ${baseUrl}. Clear the URL in Settings to use Offline Mode.`);
   }
 
   const contentType = res.headers.get('content-type') ?? '';
   if (!contentType.includes('application/json')) {
-    // In Capacitor Android, unknown /api/* paths fall back to index.html with HTTP 200.
-    // Throw a clear error instead of returning {} and crashing React components.
-    throw new ApiUnavailableError(
-      'Backend API not connected (received HTML instead of JSON). Configure your Backend Server URL in Settings.',
-    );
+    if (!baseUrl) {
+      return handleOfflineRequest<T>(path, method, parsedBody);
+    }
+    throw new Error('Server returned HTML instead of JSON. Check your Backend API Server URL in Settings.');
   }
 
   const data = await res.json().catch(() => null);
   if (data === null || typeof data !== 'object') {
-    throw new ApiUnavailableError('Invalid JSON response from backend server.');
+    throw new Error('Invalid JSON response from backend server.');
   }
   if (!res.ok) {
     const err = (data as { error?: string }).error ?? `Request failed (${res.status})`;

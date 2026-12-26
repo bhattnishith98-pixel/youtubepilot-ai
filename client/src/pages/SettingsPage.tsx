@@ -81,11 +81,11 @@ export function SettingsPage() {
       <div className="card">
         <div className="card-header">
           <div>
-            <h3>Backend API Server URL</h3>
-            <p className="card-sub">Required when running the Android APK without a bundled server.</p>
+            <h3>Backend API Server URL (Optional)</h3>
+            <p className="card-sub">Leave empty to run all tools on-device with local storage.</p>
           </div>
-          <span className={`badge ${health ? 'badge-success' : 'badge-warning'}`}>
-            {health ? 'Connected' : 'Offline'}
+          <span className={`badge ${health?.status === 'ok' ? 'badge-success' : 'badge-info'}`}>
+            {health?.status === 'ok' ? 'Connected' : 'On-Device Mode'}
           </span>
         </div>
         <div className="row">
